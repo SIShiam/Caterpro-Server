@@ -23,6 +23,11 @@ const DEFAULT_CATEGORIES = [
   { name: 'Birthday', description: 'Vibrant party spreads, finger foods, and celebration menus.' },
   { name: 'Outdoor', description: 'Garden gatherings, picnics, and open-air event catering.' },
   { name: 'Family', description: 'Warm home-style feasts for family reunions and milestones.' },
+  { name: 'Engagement', description: 'Elegant menus for engagements and anniversaries.' },
+  { name: 'Graduation', description: 'Buffets and snacks for graduation celebrations.' },
+  { name: 'Baby Shower', description: 'Brunch, desserts, and light bites for baby showers.' },
+  { name: 'Religious & Community', description: 'Meal service for community and religious gatherings.' },
+  { name: 'Picnic', description: 'Portable meals and fresh snacks for outdoor groups.' },
 ];
 
 app.get('/', (req, res) => res.send('CaterPro API is running'));
@@ -85,11 +90,15 @@ app.patch('/api/profile', auth('customer', 'manager', 'admin'), wrap(async (req,
 }));
 
 app.get('/api/packages', wrap(async (req, res) => {
-  const { q, category, min, max, sort } = req.query;
+  const { q, category, min, max, minGuests, maxGuests, sort } = req.query;
   const filter = { deleted: { $ne: true }, hidden: { $ne: true } };
-  if (q) filter.name = { $regex: String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+  if (q) {
+    const search = { $regex: String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    filter.$or = [{ name: search }, { description: search }, { category: search }, { 'menu.name': search }, { 'menu.category': search }];
+  }
   if (category) filter.category = String(category);
   if (min || max) filter.price = { ...(min && { $gte: +min }), ...(max && { $lte: +max }) };
+  if (minGuests || maxGuests) filter.minGuests = { ...(minGuests && { $gte: +minGuests }), ...(maxGuests && { $lte: +maxGuests }) };
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(24, Math.max(1, parseInt(req.query.limit) || 9));
   const order = sort === 'low' ? { price: 1 } : sort === 'high' ? { price: -1 } : { _id: -1 };

@@ -101,6 +101,26 @@ router.get('/bookings', wrap(async (req, res) => {
   res.json(await bookings.find(filter).sort({ createdAt: -1 }).toArray());
 }));
 
+router.patch('/bookings/:id/status', wrap(async (req, res) => {
+  const id = oid(req.params.id);
+  if (!id) return fail(res, 400, 'Invalid booking ID.');
+  if (req.body.status !== 'Completed') return fail(res, 400, 'Admins can only mark bookings as Completed.');
+
+  const booking = await bookings.findOne({ _id: id });
+  if (!booking) return fail(res, 404, 'Booking not found.');
+  if (['Completed', 'Cancelled', 'Rejected'].includes(booking.status)) {
+    return fail(res, 409, `This booking is already ${booking.status.toLowerCase()}.`);
+  }
+
+  const completedAt = new Date();
+  const result = await bookings.updateOne(
+    { _id: id, status: booking.status },
+    { $set: { status: 'Completed', completedAt, completedBy: req.user.id } },
+  );
+  if (!result.modifiedCount) return fail(res, 409, 'Booking changed. Refresh and try again.');
+  res.json({ ok: true, status: 'Completed', completedAt });
+}));
+
 router.get('/transactions', wrap(async (req, res) => {
   const { status } = req.query;
   const filter = status ? { status: String(status) } : {};
